@@ -1,0 +1,35 @@
+{
+  "verified": "2026-12-17",
+  "title": "Ingress vs Egress — the two directions of every network path",
+  "directions": [
+    {"word": "INGRESS", "mean": "inbound — arriving at your boundary", "examples": ["user → web server", "load balancer → app", "webhook → API"]},
+    {"word": "EGRESS", "mean": "outbound — leaving your boundary", "examples": ["app → database", "container → package registry", "server → SaaS API"]}
+  ],
+  "layers": [
+    {"layer": "Cloud", "ingress": "security group inbound · firewall ingress", "egress": "security group outbound · firewall egress"},
+    {"layer": "Network", "ingress": "internet gateway · route", "egress": "NAT gateway · egress-only IGW"},
+    {"layer": "Kubernetes", "ingress": "Ingress resource · NetworkPolicy", "egress": "NetworkPolicy egress · egress gateway"},
+    {"layer": "Edge", "ingress": "reverse proxy · CDN · WAF", "egress": "outbound tunnel (cloudflared)"}
+  ],
+  "aws_sg": {
+    "inbound_default": "no inbound rules — nothing allowed in",
+    "outbound_default": "one outbound rule — all outbound allowed",
+    "stateful": true,
+    "allow_only": true
+  },
+  "gcp_defaults": [
+    "default-allow-internal  ingress  10.128.0.0/9",
+    "default-allow-ssh       ingress  0.0.0.0/0  tcp:22",
+    "default-allow-rdp       ingress  0.0.0.0/0  tcp:3389",
+    "default-allow-icmp      ingress  0.0.0.0/0  icmp"
+  ],
+  "k8s": {
+    "default": "pods are NOT isolated — all ingress and egress allowed until a policy selects them",
+    "default_deny": "a NetworkPolicy selecting all pods with no rules (per direction)",
+    "caveats": ["policyTypes is per-direction", "L3/L4 only — no DNS names", "traffic to/from the node is always allowed", "must be enforced by the CNI plugin"]
+  },
+  "recap": [
+    {"dir": "Ingress", "rules": ["default deny", "front door: LB + WAF + TLS at the edge", "one port, one certificate, one log line"]},
+    {"dir": "Egress", "rules": ["named allowlist of destinations", "not allow-all", "the rules nobody reads — read them"]}
+  ]
+}

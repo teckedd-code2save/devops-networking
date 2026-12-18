@@ -1,0 +1,74 @@
+[
+ {
+  "id": "s1",
+  "text": "Ingress is inbound. Egress is outbound. That sounds like a networking textbook line, but it is the single sentence that unpicks every cloud security group, every firewall rule, every Kubernetes policy you have ever squinted at. Because whatever the layer, the tools are the same: one set of rules for traffic coming in, and a different set for traffic going out. Once you can see that, the misconfigurations stop being mysterious."
+ },
+ {
+  "id": "s2",
+  "text": "So the definition. Ingress is anything arriving at your boundary: a browser hitting your web server, a webhook, a health check. Egress is anything leaving: your app calling a database, a container pulling a package, a server calling a SaaS API. Same wire, two directions."
+ },
+ {
+  "id": "s3",
+  "text": "Here is the map you can keep. At the cloud layer: security groups, firewall rules, load balancers, NAT gateways. At the network layer: routes, internet gateways, egress-only gateways. At the cluster layer: the Ingress resource and NetworkPolicy. At the edge: a reverse proxy, a CDN, a tunnel. Every one of them is a rule about a direction, and every layer repeats the same rule: nothing gets in unless you said so, nothing gets out unless you said so."
+ },
+ {
+  "id": "s4",
+  "text": "Start with AWS, because it shows the pattern in its rawest form. A security group has inbound rules and outbound rules, and they are enforced separately. Out of the box, it has no inbound rules, so nothing can reach your instance. And it has one outbound rule, allowing all outbound traffic. So a fresh EC2 instance ships closed in, open out. That is the default posture you are being handed, and most people never touch it."
+ },
+ {
+  "id": "s5",
+  "text": "Security groups are stateful: allow an inbound connection, and the reply is allowed back out automatically. Network ACLs at the subnet level are stateless: you must allow the return traffic explicitly. And security groups only allow. To deny a source, you need a network ACL or a firewall in front."
+ },
+ {
+  "id": "s6",
+  "text": "Now look at the routing side. An internet gateway gives a subnet a path both ways: people out there can start a connection to your public address. A NAT gateway is one-way. Instances in a private subnet can make outbound connections, but nobody out there can open a connection back in, because there is no address for them to reach. And for IPv6 there is an egress-only internet gateway that does the same trick: outbound only, never inbound. Those three objects are the whole difference between public and private, and it is entirely a question of which direction you allow."
+ },
+ {
+  "id": "s7",
+  "text": "Google Cloud phrases the same thing with a different accent. A VPC firewall rule applies to incoming traffic or outgoing traffic, never both, and you pick. Rules have a priority, a lower number wins, and an action: allow or deny. And this is the footgun. The default network comes pre-populated with rules that open things up: default allow internal, default allow SSH from any address, default allow RDP, ICMP. If you never read them, you shipped them."
+ },
+ {
+  "id": "s8",
+  "text": "Down a layer to Kubernetes. The Ingress resource is an HTTP router for traffic coming in: host and path, forwarded to a service, with TLS terminated at the edge. It is inbound only. There is no such thing as an Egress resource. And that, arguably, is the problem. For outbound control, Kubernetes has NetworkPolicy. But here is the catch: by default, a pod is not isolated. Everything in and everything out is allowed until some policy selects it. To get a default deny, you create a policy that selects all pods and has no rules."
+ },
+ {
+  "id": "s9",
+  "text": "Two more caveats. A default deny is per direction: a policy that only lists ingress does nothing about egress. NetworkPolicy is layer three and four only, so no DNS names. And it only works if your CNI enforces it: on a plugin that ignores it, you have written a YAML file and nothing else."
+ },
+ {
+  "id": "s10",
+  "text": "Now the part that should change your diagram. For a decade we hardened the front door: load balancer, WAF, TLS, a public address. The modern move is to delete the front door. A daemon inside your network, like cloudflared, makes an outbound-only connection to a relay, and you never expose a public IP. The relay carries inbound traffic back down that same outbound connection. If you allow nothing in, a port scan sees nothing."
+ },
+ {
+  "id": "c1",
+  "text": "Let us make that concrete. One small web app on a single VPS: a domain, Caddy on 443, an app on port 3000, and Postgres. Right now, what can reach what? If the app and the database bind to 0.0.0.0, everything is reachable from the internet."
+ },
+ {
+  "id": "c2",
+  "text": "Lock ingress first. One port: 443. And 80, only so a certificate challenge can answer. The app and the database bind to 127.0.0.1, so they are not on the internet at all. ufw default deny incoming gives you exactly that, and ufw allow 443 completes the door."
+ },
+ {
+  "id": "c3",
+  "text": "Now outbound. The app needs the package registry on deploy, one SaaS API, and DNS. Everything else should be denied. ufw default deny outgoing, then allow those three destinations by port and host. The database is local, so it never crosses the firewall."
+ },
+ {
+  "id": "c4",
+  "text": "Here is the trap that eats an afternoon. Docker and ufw do not see each other: a published container port is translated before the firewall sees it, so a publish on 0.0.0.0 quietly ignores your ufw rules. Publish to 127.0.0.1 instead, or put the rule in the Docker chain."
+ },
+ {
+  "id": "c5",
+  "text": "That is the whole case on one screen. Inbound: one door, 443, TLS in front, nothing else listening. Outbound: a list of three destinations, denied by default. Same pair, one machine."
+ },
+ {
+  "id": "s12",
+  "text": "Which brings the security lesson home. Ingress is easier to reason about because it is visible. There is a listener, a port, a certificate, a log line. Egress is quiet. It is the server making the request, and if nothing restricts it, a compromised app can call out to anywhere. That is exfiltration, that is server-side request forgery, that is a pod reaching a metadata service. The outbound rules are the ones nobody reads, and they are the ones worth reading."
+ },
+ {
+  "id": "s13",
+  "text": "So here is the whole guide on one card. Ingress: default deny, a front door, and a TLS terminator at the edge. Egress: a named allowlist of destinations, not allow all. Remember the pairs. Security group inbound: none by default. Outbound: allow all. NetworkPolicy: no isolation until a policy selects a pod. And on the topology, a NAT gateway means outbound only. You do not need to memorise the list. You need to ask one question about each arrow: who is allowed, which direction, at which layer."
+ },
+ {
+  "id": "s14",
+  "text": "Ingress is inbound. Egress is outbound. Same wire, two directions, and a different control at every layer. If you can read one direction, you can read the other. That is the whole trick. Thanks for watching."
+ }
+]

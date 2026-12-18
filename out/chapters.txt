@@ -1,0 +1,18 @@
+00:00 Ingress is inbound. Egress is outbound.
+00:28 Two words, one wire
+00:48 The map: every layer
+01:23 AWS: closed in, open out
+01:51 Stateful vs stateless
+02:12 Routing objects are a direction
+02:49 GCP: one direction, with a priority
+03:23 Kubernetes: Ingress and NetworkPolicy
+04:01 NetworkPolicy caveats
+04:23 The move: delete the front door
+04:52 Case: one small web app
+05:12 Case: lock ingress
+05:37 Case: lock egress
+05:56 Case: the Docker × ufw trap
+06:19 Case on one screen
+06:35 Egress is quiet
+07:06 Recap — the whole guide
+07:44 Close
